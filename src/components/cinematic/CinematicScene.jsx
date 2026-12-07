@@ -20,6 +20,7 @@ export default function CinematicScene() {
     let removeContextHandlers=()=>{};
     let disposed = false;
     let lastFrameTime=0;
+    let nextFrameTime=0;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#07100d");
     scene.fog = new THREE.FogExp2("#07100d", 0.0065);
@@ -289,7 +290,8 @@ export default function CinematicScene() {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.fov = w < 640 ? 64 : 48;
-      heroSculpture.position.x=w<700?4.8:6.4;
+      heroSculpture.position.x=w<700?2.8:6.4;
+      heroSculpture.scale.setScalar(w<700?.72:1);
       centers=chapterCenters();
       camera.updateProjectionMatrix();
     };
@@ -299,8 +301,11 @@ export default function CinematicScene() {
       frameId=requestAnimationFrame(draw);
       const now=performance.now();
       const frameInterval=window.innerWidth<768?1000/30:1000/60;
-      if(now-lastFrameTime<frameInterval)return;
+      if(now+1<nextFrameTime)return;
+      const delta=Math.min(.1,Math.max(.001,(now-(lastFrameTime||now-frameInterval))/1000));
+      nextFrameTime=Math.max(now,nextFrameTime+frameInterval);
       lastFrameTime=now;
+      const damping=1-Math.pow(.93,delta*60);
       const t = clock.getElapsedTime();
       const x = pointerX * 1.1;
       const y=window.scrollY+window.innerHeight*.5;
@@ -331,8 +336,8 @@ export default function CinematicScene() {
       lookTarget.copy(desiredLook);
       lookTarget.x+=Math.sin(shot*Math.PI*.6)*1.2;
       desiredLook.copy(lookTarget);
-      camera.position.lerp(cameraDestination,.07);
-      smoothLook.lerp(desiredLook,.07);
+      camera.position.lerp(cameraDestination,damping);
+      smoothLook.lerp(desiredLook,damping);
       camera.lookAt(smoothLook);
       storyFill.position.set(camera.position.x+3,camera.position.y+7,camera.position.z-16);
       const targetExposure=THREE.MathUtils.lerp(chapterExposure[index],chapterExposure[index+1],eased);
@@ -404,7 +409,7 @@ export default function CinematicScene() {
       onScroll();
       const syncRendering=()=>{
         const shouldRun=pageVisible&&sceneVisible&&!disposed&&!contextLost;
-        if(shouldRun&&!running){running=true;draw();}
+        if(shouldRun&&!running){lastFrameTime=0;nextFrameTime=0;running=true;draw();}
         else if(!shouldRun&&running){running=false;cancelAnimationFrame(frameId);}
       };
       const onVisibility=()=>{pageVisible=!document.hidden;syncRendering();};
